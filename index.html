@@ -491,6 +491,22 @@ h1,h2,h3,h4,.wordmark,.menu .wm,.menu .row,.pbar .wm,footer .logo,.card h3,.piec
 .coform input:focus,.coform textarea:focus{outline:3px solid rgba(255,95,162,.35);border-color:var(--pink)}
 .coerr{display:none;background:#ffe3ef;color:#b3125a;font-weight:800;border-radius:16px;padding:13px 16px;line-height:1.4}
 .coerr.on{display:block}
+.coform label{display:block}
+.coform input,.coform textarea{margin-top:6px}
+.coform .cosub{font-size:18px;margin-top:8px}
+.coform .req{color:var(--pink)}
+.coform .corow{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.coform .corow label{min-width:0}
+.coform input.bad{border-color:#e5484d;background:#fff5f6}
+.ordermeta .addr{grid-column:1/-1;display:grid;gap:4px}
+.ordermeta .addr .aline{display:flex;gap:10px;flex-wrap:wrap}
+.ordermeta .addr .aline span{display:inline;min-width:128px}
+@media(max-width:560px){
+ .coform .corow{gap:10px}
+ .coform label{font-size:12px}
+ .coform .corow input{padding:12px 13px}
+ .ordermeta .addr .aline span{min-width:112px}
+}
 .placeorder{background:var(--pink);color:#fff;font-family:"Fredoka","Baloo 2",sans-serif;font-weight:700;font-size:19px;border-radius:999px;padding:17px 26px;box-shadow:0 7px 0 #d63d7e;min-height:60px;text-transform:uppercase;width:100%}
 .placeorder:active{transform:translateY(3px);box-shadow:0 4px 0 #d63d7e}
 .dmlink{justify-content:center;width:100%}
@@ -912,8 +928,19 @@ function itemsTotal(items){return items.reduce(function(a,i){return a+(i.price*i
 function createOrderRecord(type,customer,items){var order={id:"TYT-"+Date.now().toString(36).toUpperCase(),type:type,status:"NEW",
  createdAt:new Date().toISOString(),customer:customer,items:items,total:itemsTotal(items)};
  ORDERS.unshift(order);saveOrders();return order}
-function orderMessage(order){var lines=["Hi Drishti, I want to order from Tiny Yarn Tales.","",
- "Name: "+(order.customer.name||"-"),"Phone: "+(order.customer.phone||"-"),"Address: "+(order.customer.address||"-")];
+var ADDRESS_FIELDS=[["house","HOUSE / FLAT NO"],["street","STREET / AREA"],["city","CITY"],["state","STATE"],["pin","PIN CODE"],["country","COUNTRY"]];
+function addressPartsOf(c){c=c||{};var p=c.addressParts||{};
+ return{house:p.house||c.house||"",street:p.street||c.street||"",city:p.city||c.city||"",
+ state:p.state||c.state||"",pin:p.pin||c.pin||"",country:p.country||c.country||""}}
+function hasAddressParts(c){var p=addressPartsOf(c);
+ return ADDRESS_FIELDS.some(function(f){return String(p[f[0]]||"").trim()})}
+function structuredAddress(c){var p=addressPartsOf(c);
+ return ADDRESS_FIELDS.map(function(f){return f[1]+": "+(String(p[f[0]]||"").trim()||"-")}).join("\n")}
+function orderMessage(order){var c=order.customer||{};
+ var lines=["Hi Drishti, I want to order from Tiny Yarn Tales.","",
+ "Name: "+(c.name||"-"),"Phone: "+(c.phone||"-")];
+ if(hasAddressParts(c)){lines.push("Address:");lines.push(structuredAddress(c))}
+ else lines.push("Address: "+(c.address||"-"));
  if(order.customer.instagram)lines.push("Instagram: "+order.customer.instagram);
  if(order.customer.note)lines.push("Note: "+order.customer.note);
  lines.push("","Order "+order.id+":");
@@ -946,7 +973,7 @@ function openProduct(id){var p=PRODUCTS.filter(function(x){return x.id===id})[0]
  pview.querySelectorAll(".size").forEach(function(b){b.onclick=function(){selSize=b.dataset.size;pview.querySelectorAll(".size").forEach(function(x){x.classList.remove("on")});b.classList.add("on")}});
  pview.querySelectorAll(".dot").forEach(function(b){b.onclick=function(){selColour=b.dataset.colour;pview.querySelectorAll(".dot").forEach(function(x){x.classList.remove("on")});b.classList.add("on")}});
  document.getElementById("pDm").onclick=function(){
-   createOrderRecord("ENQUIRY",{name:"",phone:"",address:"",instagram:"",note:"Instagram DM enquiry from product page"},
+   createOrderRecord("ENQUIRY",{name:"",phone:"",address:"",addressParts:{house:"",street:"",city:"",state:"",pin:"",country:""},instagram:"",note:"Instagram DM enquiry from product page"},
     [{id:p.id,name:p.name,price:p.price,size:selSize,colour:selColour,qty:1}]);};
  document.getElementById("addCart").onclick=function(){
    var found=cart.filter(function(c){return c.id===p.id&&c.size===selSize&&c.colour===selColour})[0];
@@ -962,7 +989,7 @@ function renderCart(){
  if(lastOrder){
   cartEl.innerHTML=head+'<div class="ordersuccess"><span class="oid">ORDER '+esc(lastOrder.id)+'</span>'
   +'<h3>ORDER PLACED</h3><p>Your order is saved. Now send this message to @tinyyarntales_ on Instagram so Drishti can confirm price, colours and shipping. No payment now.</p>'
-  +'<div class="coform" style="text-align:left;border-top:0;padding-top:0"><label>YOUR INSTAGRAM MESSAGE<textarea id="orderMsg" readonly rows="10">'+esc(orderMessage(lastOrder))+'</textarea></label>'
+  +'<div class="coform" style="text-align:left;border-top:0;padding-top:0"><label>YOUR INSTAGRAM MESSAGE<textarea id="orderMsg" readonly rows="16">'+esc(orderMessage(lastOrder))+'</textarea></label>'
   +'<button class="placeorder" id="copyOrderMsg">COPY MESSAGE</button>'
   +'<a class="cta dmlink" href="'+IG+'" target="_blank" rel="noopener">OPEN INSTAGRAM DM</a>'
   +'<button class="blackpill" id="shopNow" style="width:100%">CONTINUE SHOPPING</button></div></div>';
@@ -975,9 +1002,19 @@ function renderCart(){
    +'<div class="qty"><button data-dec="'+i+'" aria-label="Decrease">−</button><b>'+c.qty+'</b><button data-inc="'+i+'" aria-label="Increase">+</button></div></div>'}).join("")
    +'<div class="carttotal"><span>Preview total</span><span>'+fmt(total)+'</span></div>'
    +'<form class="coform" id="checkoutForm" novalidate><h4>YOUR DETAILS</h4>'
-   +'<label>YOUR NAME *<input id="coName" type="text" autocomplete="name" placeholder="Full name"></label>'
-   +'<label>PHONE NUMBER *<input id="coPhone" type="tel" autocomplete="tel" placeholder="Phone / WhatsApp number"></label>'
-   +'<label>ADDRESS *<textarea id="coAddress" autocomplete="street-address" placeholder="House, street, city, PIN code"></textarea></label>'
+   +'<label>YOUR NAME <span class="req">*</span><input id="coName" type="text" autocomplete="name" required aria-required="true" placeholder="Full name"></label>'
+   +'<label>PHONE NUMBER <span class="req">*</span><input id="coPhone" type="tel" autocomplete="tel" required aria-required="true" placeholder="Phone / WhatsApp number"></label>'
+   +'<h4 class="cosub">DELIVERY ADDRESS</h4>'
+   +'<div class="corow">'
+   +'<label>HOUSE / FLAT NO <span class="req">*</span><input id="coHouse" type="text" autocomplete="address-line1" required aria-required="true" placeholder="e.g. 12A, Flat 4B"></label>'
+   +'<label>STREET / AREA <span class="req">*</span><input id="coStreet" type="text" autocomplete="address-line2" required aria-required="true" placeholder="Street, area, landmark"></label>'
+   +'</div><div class="corow">'
+   +'<label>CITY <span class="req">*</span><input id="coCity" type="text" autocomplete="address-level2" required aria-required="true" placeholder="City"></label>'
+   +'<label>STATE <span class="req">*</span><input id="coState" type="text" autocomplete="address-level1" required aria-required="true" placeholder="State"></label>'
+   +'</div><div class="corow">'
+   +'<label>PIN CODE <span class="req">*</span><input id="coPin" type="text" autocomplete="postal-code" required aria-required="true" placeholder="PIN code"></label>'
+   +'<label>COUNTRY <span class="req">*</span><input id="coCountry" type="text" autocomplete="country-name" required aria-required="true" placeholder="Country"></label>'
+   +'</div>'
    +'<label>INSTAGRAM (OPTIONAL)<input id="coInstagram" type="text" placeholder="@yourhandle"></label>'
    +'<label>NOTE (OPTIONAL)<textarea id="coNote" placeholder="Colour, size or any special request"></textarea></label>'
    +'<p class="coerr" id="coError" role="alert"></p>'
@@ -995,19 +1032,37 @@ function renderCart(){
  cartEl.querySelectorAll("[data-rm]").forEach(function(b){b.onclick=function(){cart.splice(+b.dataset.rm,1);enquirySig="";saveCart();syncCounts();renderCart()}});
  cartEl.querySelectorAll("[data-inc]").forEach(function(b){b.onclick=function(){cart[+b.dataset.inc].qty++;enquirySig="";saveCart();syncCounts();renderCart()}});
  cartEl.querySelectorAll("[data-dec]").forEach(function(b){b.onclick=function(){var i=+b.dataset.dec;cart[i].qty--;if(cart[i].qty<1)cart.splice(i,1);enquirySig="";saveCart();syncCounts();renderCart()}});
- function readCustomer(){return{name:document.getElementById("coName").value.trim(),
-  phone:document.getElementById("coPhone").value.trim(),address:document.getElementById("coAddress").value.trim(),
+ function readCustomer(){var parts={house:document.getElementById("coHouse").value.trim(),
+   street:document.getElementById("coStreet").value.trim(),city:document.getElementById("coCity").value.trim(),
+   state:document.getElementById("coState").value.trim(),pin:document.getElementById("coPin").value.trim(),
+   country:document.getElementById("coCountry").value.trim()};
+  return{name:document.getElementById("coName").value.trim(),
+  phone:document.getElementById("coPhone").value.trim(),addressParts:parts,
+  address:structuredAddress({addressParts:parts}),
   instagram:document.getElementById("coInstagram").value.trim(),note:document.getElementById("coNote").value.trim()}}
  var form=document.getElementById("checkoutForm");
- if(form)form.onsubmit=function(e){e.preventDefault();var customer=readCustomer(),err=document.getElementById("coError");
-  var missing=[];if(!customer.name)missing.push("your name");
-  if(!customer.phone||customer.phone.replace(/\D/g,"").length<7)missing.push("a valid phone number");
-  if(!customer.address)missing.push("your address");
-  if(missing.length){err.textContent="PLEASE ADD "+missing.join(", ").toUpperCase()+" BEFORE PLACING THE ORDER.";
-   err.classList.add("on");err.scrollIntoView({behavior:"smooth",block:"center"});return}
+ if(form){form.querySelectorAll("input,textarea").forEach(function(el){
+   el.addEventListener("input",function(){el.classList.remove("bad");el.removeAttribute("aria-invalid")})});
+  form.onsubmit=function(e){e.preventDefault();var customer=readCustomer(),err=document.getElementById("coError");
+  var checks=[["coName",!!customer.name,"YOUR NAME"],
+   ["coPhone",customer.phone.replace(/\D/g,"").length>=7,"A VALID PHONE NUMBER"],
+   ["coHouse",!!customer.addressParts.house,"HOUSE / FLAT NO"],
+   ["coStreet",!!customer.addressParts.street,"STREET / AREA"],
+   ["coCity",!!customer.addressParts.city,"CITY"],
+   ["coState",!!customer.addressParts.state,"STATE"],
+   ["coPin",/^[A-Za-z0-9][A-Za-z0-9 -]{2,}$/.test(customer.addressParts.pin),"A VALID PIN CODE"],
+   ["coCountry",!!customer.addressParts.country,"COUNTRY"]];
+  var missing=[],firstBad=null;
+  checks.forEach(function(ch){var el=document.getElementById(ch[0]);
+   if(ch[1]){el.classList.remove("bad");el.removeAttribute("aria-invalid")}
+   else{missing.push(ch[2]);el.classList.add("bad");el.setAttribute("aria-invalid","true");
+    if(!firstBad)firstBad=el}});
+  if(missing.length){err.textContent="PLEASE ADD "+missing.join(", ")+" BEFORE PLACING THE ORDER.";
+   err.classList.add("on");if(firstBad){firstBad.scrollIntoView({behavior:"smooth",block:"center"});
+    setTimeout(function(){firstBad.focus({preventScroll:true})},350)}return}
   err.classList.remove("on");
   lastOrder=createOrderRecord("ORDER",customer,cartItemsSnapshot());
-  cart=[];enquirySig="";saveCart();syncCounts();renderCart();cartEl.scrollTop=0;};
+  cart=[];enquirySig="";saveCart();syncCounts();renderCart();cartEl.scrollTop=0;};}
  var dm=document.getElementById("cartDm");
  if(dm)dm.onclick=function(){var sig=JSON.stringify(cart);
   if(sig!==enquirySig){enquirySig=sig;var c=readCustomer();c.note=c.note||"Instagram DM enquiry from cart";
@@ -1130,7 +1185,10 @@ function ordersHTML(){
   +'<div class="ordermeta">'
   +'<div><span>NAME</span>'+esc(c.name||"-")+'</div>'
   +'<div><span>PHONE</span>'+esc(c.phone||"-")+'</div>'
-  +'<div><span>ADDRESS</span>'+esc(c.address||"-")+'</div>'
+  +(hasAddressParts(c)
+    ?'<div class="addr"><span>ADDRESS</span>'+ADDRESS_FIELDS.map(function(f){
+       return '<div class="aline"><span>'+f[1]+'</span>'+esc(addressPartsOf(c)[f[0]]||"-")+'</div>'}).join("")+'</div>'
+    :'<div class="addr"><span>ADDRESS</span>'+esc(c.address||"-")+'</div>')
   +'<div><span>INSTAGRAM</span>'+esc(c.instagram||"-")+'</div>'
   +(c.note?'<div><span>NOTE</span>'+esc(c.note)+'</div>':"")
   +'</div><div class="orderitems">'+o.items.map(function(i){
